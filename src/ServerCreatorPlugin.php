@@ -60,7 +60,7 @@ final class ServerCreatorPlugin implements HasPluginSettings, Plugin
                 Select::make('dns')->label($text('dns_provider'))->options(['ionos' => 'IONOS'])->placeholder($text('dns_off'))->live()->columnSpanFull(),
                 TextInput::make('domain')->label($text('domain'))->helperText($text('domain_help'))->placeholder('example.com')->trim()->regex($name = '/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/D')->maxLength(150)->required()->visible($ionos = fn (Get $get) => $get('dns') === 'ionos'),
                 TextInput::make('target')->label($text('target'))->helperText($text('target_help'))->placeholder('node.example.com')->trim()->regex($name)->maxLength(200)->visible($ionos),
-                TextInput::make('ionos_key')->label($text('ionos_key'))->helperText($text('ionos_key_help'))->password()->revealable()->autocomplete(false)->trim()->regex('/^[\w.-]+$/D')->required()->visible($ionos)->columnSpanFull(),
+                TextInput::make('ionos_key')->label($text('ionos_key'))->helperText($text('ionos_key_help'))->password()->revealable()->autocomplete(false)->trim()->regex('/^[^\s"\'\\\\$#]+$/D')->required()->visible($ionos)->columnSpanFull(),
             ]),
             Section::make($text('donations'))->description($text('donations_help'))->columns()->schema([
                 TextInput::make('paypal')->label('PayPal')->url()->startsWith('https://')->regex('/^[^\s"\'\\\\$#]+$/D')->placeholder('https://paypal.me/…'),

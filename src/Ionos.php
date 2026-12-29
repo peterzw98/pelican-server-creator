@@ -3,7 +3,7 @@
 namespace ServerCreator;
 
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\{Cache, Http};
 use RuntimeException;
 
 /**
@@ -21,10 +21,11 @@ final class Ionos
             ->connectTimeout(5)->timeout(15)->send($method, self::API.$path, $options);
     }
 
-    /** @return string Id of the zone a name belongs to */
+    /** @return string Id of the zone a name belongs to. @param  ?string  $key  A new key, which is always asked for real */
     public static function zone(string $host, ?string $key = null): string
     {
-        $zone = collect(self::send('GET', '/zones', key: $key)->throw()->json())
+        $load = fn () => self::send('GET', '/zones', key: $key)->throw()->json();
+        $zone = collect($key ? $load() : Cache::remember('sc:zones:'.hash('sha256', config('server-creator.dns.ionos_key')), 300, $load))
             ->filter(fn ($zone) => is_string($zone['name'] ?? null) && ($host === $zone['name'] || str_ends_with($host, ".{$zone['name']}")))
             ->sortByDesc(fn ($zone) => strlen($zone['name']))->first();
 

@@ -212,9 +212,13 @@ final class Addresses
 
     private static function same(array $a, array $b): bool
     {
-        $plain = fn (array $record) => array_map(fn ($key) => rtrim(preg_replace('/\s+/', ' ', strtolower($record[$key])), '.'), ['name', 'type', 'content']);
+        return self::place($a) === self::place($b) && $a['content'] === $b['content'];
+    }
 
-        return $plain($a) === $plain($b);
+    /** Enough to find an own record at the provider, which may write the content in another way. The name was free before. */
+    private static function place(array $record): string
+    {
+        return strtolower(rtrim($record['name'], '.').' '.$record['type']);
     }
 
     private static function write(Address $address, array $wanted): void
@@ -228,7 +232,7 @@ final class Addresses
         // An earlier run did not get an answer, so the provider may or may not have these.
         foreach ($address->records as $index => $record) {
             if ($record['id'] === null) {
-                $found = collect(Ionos::records($zone($record['name']), $record['name']))->first(fn ($other) => self::same($other, $record));
+                $found = collect(Ionos::records($zone($record['name']), $record['name']))->first(fn ($other) => self::place($other) === self::place($record));
                 $records = $address->records;
                 $records[$index]['id'] = $found['id'] ?? false;
                 $address->records = $records;
@@ -254,7 +258,7 @@ final class Addresses
         $kept = $address->records;
         $save([...$kept, ...array_map(fn ($record) => ['id' => null] + $record, $missing)]);
         $created = collect(Ionos::create($zone($address->host), array_values($missing)));
-        $save([...$kept, ...array_map(fn ($record) => ['id' => $created->first(fn ($other) => self::same($other, $record))['id'] ?? null] + $record, $missing)]);
+        $save([...$kept, ...array_map(fn ($record) => ['id' => $created->first(fn ($other) => self::place($other) === self::place($record))['id'] ?? null] + $record, $missing)]);
         if (in_array(null, array_column($address->records, 'id'), true)) {
             throw new RuntimeException('IONOS did not confirm all records');
         }

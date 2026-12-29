@@ -364,7 +364,7 @@ try {
     }
 
     // A provider that answers like IONOS
-    $dns = (object) ['mode'=>'ok', 'log'=>[], 'records'=>['r1'=>['id'=>'r1', 'name'=>'hand.example.com', 'type'=>'A', 'content'=>'1.2.3.4'], 'r2'=>['id'=>'r2', 'name'=>'_minecraft._tcp.old.example.com', 'type'=>'SRV', 'content'=>'0 1 x.example.com']], 'next'=>10];
+    $dns = (object) ['mode'=>'ok', 'log'=>[], 'records'=>['r1'=>['id'=>'r1', 'name'=>'hand.example.com', 'type'=>'A', 'content'=>'1.2.3.4'], 'r2'=>['id'=>'r2', 'name'=>'_minecraft._tcp.old.example.com', 'type'=>'SRV', 'content'=>'0 1 x.example.com']], 'next'=>10, 'rewrite'=>false];
     $own = $dns->records;
     Http::fake(['https://api.hosting.ionos.com/*' => function ($request) use ($dns) {
         $path = Str::after(parse_url($request->url(), PHP_URL_PATH), '/dns/v1');
@@ -379,7 +379,7 @@ try {
             $added = [];
             foreach ($request->data() as $record) {
                 $id = 'n'.$dns->next++;
-                $added[] = $dns->records[$id] = ['id'=>$id, 'rootName'=>'example.com'] + $record;
+                $added[] = $dns->records[$id] = ['id'=>$id, 'rootName'=>'example.com'] + ($dns->rewrite ? ['content'=>strtoupper($record['content']).'.'] : []) + $record;
             }
 
             return $dns->mode === 'lost' ? Http::response('', 502) : Http::response($added, 201);
@@ -457,6 +457,24 @@ try {
     refuses(fn () => Addresses::change($world, $other, 'mine'), 'owner', 'only the owner changes the address');
     $dns->records['r3'] = $own['r3'] = ['id'=>'r3', 'name'=>'late.example.com', 'type'=>'A', 'content'=>'1.1.1.1'];
 
+    // A provider that writes the content in its own way
+    $dns->rewrite = true;
+    foreach (['ok'=>'anders', 'lost'=>'verloren'] as $mode => $label) {
+        Addresses::change($world, $owner, $label);
+        $dns->mode = $mode;
+        Addresses::sync($address->id);
+        $dns->mode = 'ok';
+        $sync();
+        check(count($made()) === 2 && str_ends_with($made()[1], 'NODE.EXAMPLE.COM.') && $address->refresh()->state === 'ready' && array_diff(array_keys($dns->records), array_keys($own), array_column($address->records, 'id')) === [], "own records are recognised: $label");
+        $dns->log = [];
+        Addresses::sync($address->id);
+        check($dns->log === [], 'and not written again');
+    }
+    $dns->rewrite = false;
+    Addresses::change($world, $owner, 'block');
+    $sync();
+    check($made() === ["_minecraft._tcp.block.example.com SRV 0 $spare->port node.example.com", 'block.example.com CNAME node.example.com'], 'and removed with the name');
+
     // Pages
     Filament::setCurrentPanel(Filament::getPanel('server'));
     Filament::setTenant($world, isQuiet: true);
@@ -525,6 +543,14 @@ try {
     $node->update(['fqdn'=>'wings.test']);
     $sync();
     check($made()[1] === 'schluessel.example.com CNAME wings.test', 'without a target the node is used');
+    // A server from before names were switched on
+    Address::whereKey(Address::first()->id)->update(['server_id'=>null]);
+    $sync();
+    check(Address::count() === 0 && $made() === [], 'server without a name');
+    RateLimiter::clear("sc:address:$owner->id");
+    Addresses::change($locked, $owner, 'spaeter');
+    $sync();
+    check(count($made()) === 2 && $locked->allocation->refresh()->ip_alias === 'spaeter.example.com', 'an existing server gets its first name');
     // Switched off later: the server can be deleted, its records wait.
     config(['server-creator.dns.provider'=>'']);
     Creator::delete($locked, $owner);
@@ -536,8 +562,11 @@ try {
     check(Address::count() === 0 && array_intersect_key($dns->records, $own) === $own && $made() === [], 'records made by hand were never touched');
     check(!array_filter($dns->log, fn ($line) => preg_match('/^(PUT|PATCH)/', $line)), 'zones are never replaced');
     check(collect(app(Illuminate\Console\Scheduling\Schedule::class)->events())->contains(fn ($event) => $event->description === 'server-creator:addresses'), 'open entries are tried again by the schedule');
-    $settings = (new ServerCreator\ServerCreatorPlugin)->getSettingsForm();
-    check(count($settings) > 3 && config('server-creator.dns.domain') === 'example.com', 'settings');
+    file_put_contents(app()->environmentFilePath(), "SC_DNS=ionos\nSC_DNS_DOMAIN=example.com\nSC_DNS_TARGET=node.example.com\nSC_IONOS_KEY=pre.secret\n");
+    $dns->log = [];
+    (new ServerCreator\ServerCreatorPlugin)->saveSettings(['dns'=>null, 'servers'=>1, 'memory'=>0, 'archives'=>1]);
+    $env = Dotenv\Dotenv::parse(file_get_contents(app()->environmentFilePath()));
+    check($env['SC_DNS'] === '' && $env['SC_DNS_DOMAIN'] === 'example.com' && $env['SC_DNS_TARGET'] === 'node.example.com' && $env['SC_IONOS_KEY'] === 'pre.secret' && $dns->log === [], 'switching off keeps the other values and asks nobody');
     config(['server-creator.dns.provider'=>'']);
     $egg->update(['features'=>[]]);
 
