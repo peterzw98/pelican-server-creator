@@ -56,9 +56,16 @@ final class Minecraft
         }, 600) ?? ['problem' => trans('server-creator::strings.refusal.catalog')];
     }
 
-    public static function settings(string $kind, string $game, ?string $build = null): array
+    public static function settings(string $kind, string $game, ?string $build = null, ?Egg $egg = null): array
     {
-        return NewServer::settings($kind, $game, $build);
+        try {
+            return NewServer::settings($kind, $game, $build, $egg);
+        } catch (DomainException $e) {
+            throw new Refusal('software', ['reason' => $e->getMessage()]);
+        } catch (Throwable $e) {
+            report($e);
+            throw new Refusal('catalog');
+        }
     }
 
     public static function install(Server $server, User $user, string $pack): void

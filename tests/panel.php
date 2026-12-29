@@ -236,6 +236,7 @@ try {
     refuses(fn () => Archiver::cancel($other, $archive->id), 'archive_state', 'foreign entry cannot be cancelled');
     $report($archive->backup, false);
     $finish($archive);
+    check(Backup::count() === 0, 'a useless backup is removed');
     check($server->refresh()->status === null && Archive::count() === 0 && DB::table('jobs')->where('payload', 'like', '%konnte nicht stillgelegt werden%')->orWhere('payload', 'like', '%DatabaseNotification%')->exists(), 'failed backup gives the server back');
     Backup::query()->delete();
 

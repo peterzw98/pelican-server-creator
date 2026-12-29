@@ -99,8 +99,14 @@ final class Archiver
     {
         // Without the node this fails, and the entry stays so that it can be repeated.
         self::state($archive->server, null);
-        $archive->backup?->update(['is_locked' => false]);
         $archive->delete();
+        if ($backup = $archive->backup) {
+            $backup->update(['is_locked' => false]);
+            // One that is still running stays in the list of backups, where the owner can delete it.
+            if ($backup->completed_at) {
+                rescue(fn () => app(DeleteBackupService::class)->handle($backup));
+            }
+        }
     }
 
     private static function state(Server $server, ?ServerState $state): void

@@ -122,6 +122,7 @@ return [
         'servers' => 'You already have :limit servers. Delete or archive one to make room.',
         'memory' => 'This would exceed your limit of :limit memory.',
         'pack' => 'This modpack cannot be installed: :reason',
+        'software' => 'This choice cannot be set up right now: :reason',
         'version' => 'This version does not exist. Choose another one.',
         'settings' => 'This game is not set up completely. Please tell an administrator.',
         'catalog' => 'The provider does not answer right now. Try again later.',

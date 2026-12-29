@@ -118,7 +118,7 @@ final class Creator
             if (!in_array($version, Minecraft::versions($kind), true)) {
                 throw new Refusal('version');
             }
-            $settings = Minecraft::settings($kind, $version);
+            $settings = Minecraft::settings($kind, $version, egg: $egg);
 
             return ['environment' => array_intersect_key(self::strings($game->preset), $settings['environment']) + $settings['environment']] + $settings + ['start_on_completion' => false];
         }

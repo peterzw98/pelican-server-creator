@@ -122,6 +122,7 @@ return [
         'servers' => 'Du hast schon :limit Server. Lösche einen oder lege ihn still, um Platz zu schaffen.',
         'memory' => 'Damit wärst du über deinem Limit von :limit RAM.',
         'pack' => 'Dieses Modpack lässt sich nicht installieren: :reason',
+        'software' => 'Diese Auswahl lässt sich gerade nicht einrichten: :reason',
         'version' => 'Diese Version gibt es nicht. Wähle eine andere.',
         'settings' => 'Dieses Spiel ist nicht vollständig eingerichtet. Sag einem Administrator Bescheid.',
         'catalog' => 'Der Anbieter antwortet gerade nicht. Versuche es später noch einmal.',
