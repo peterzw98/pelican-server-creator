@@ -18,7 +18,7 @@
 span.sc-tile{background:var(--sc-fill)}
 .sc-row2{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
 .sc-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.5rem;margin:.75rem 0}
-.sc-kinds .sc-pick b{display:block;font-weight:600}
+.sc-kinds .sc-pick{display:flex;gap:.75rem;align-items:center}.sc-kinds .sc-tile{width:2rem;height:2rem;font-size:.875rem}.sc-kinds .sc-pick b{display:block;font-weight:600}
 .sc label{font-weight:500;display:block;margin-bottom:.375rem}
 .sc :is(input[type=text],input[type=search],input[type=password],select){width:100%;min-height:2.75rem;border-radius:.5rem;border:1px solid var(--sc-line);background-color:var(--sc-card);color:inherit;padding:0 .75rem;font-size:1rem}
 .sc select{padding-right:2.25rem;max-width:22rem}

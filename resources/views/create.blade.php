@@ -17,7 +17,7 @@
             @foreach ($groups as $group => $entries)
                 <button type="button" class="sc-pick" wire:key="g{{ $loop->index }}" aria-pressed="{{ $current?->group === $group ? 'true' : 'false' }}"
                     @if ($current?->group !== $group) wire:click="chooseGame({{ $entries->first()->id }})" @endif>
-                    @include('server-creator::icon', ['icon' => $entries->first(fn ($game) => $game->egg?->icon)?->egg->icon, 'name' => $group])
+                    @include('server-creator::icon', ['icon' => ($entries->first(fn ($game) => $game->software() === 'vanilla' && $game->egg->icon) ?? $entries->first(fn ($game) => $game->egg?->icon))?->egg->icon, 'name' => $group])
                     {{ $group }}
                 </button>
             @endforeach
@@ -31,8 +31,8 @@
             <div class="sc-kinds">
                 @foreach ($groups[$current->group] as $game)
                     <button type="button" class="sc-pick" wire:key="k{{ $game->id }}" wire:click="chooseGame({{ $game->id }})" aria-pressed="{{ $game->id === $current->id ? 'true' : 'false' }}">
-                        <b>{{ $game->name }}</b>
-                        @if ($game->description)<span class="sc-small sc-soft">{{ $game->description }}</span>@endif
+                        @include('server-creator::icon', ['icon' => $game->egg?->icon, 'name' => $game->name])
+                        <span><b>{{ $game->name }}</b>@if ($game->description)<span class="sc-small sc-soft">{{ $game->description }}</span>@endif</span>
                     </button>
                 @endforeach
             </div>

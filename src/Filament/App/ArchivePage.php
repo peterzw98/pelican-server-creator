@@ -38,7 +38,7 @@ final class ArchivePage extends Page
 
     public function restoreAction(): Action
     {
-        return Action::make('restore')
+        return Action::make('restore')->button()
             ->label(self::text('restore'))
             ->modalHeading(fn (array $arguments) => self::text('restore_title', ['name' => self::entry($arguments)?->name]))
             ->modalDescription(self::text('restore_help'))
@@ -69,7 +69,7 @@ final class ArchivePage extends Page
 
     public function deleteAction(): Action
     {
-        return Action::make('delete')
+        return Action::make('delete')->button()
             ->label(trans('server-creator::strings.package.delete'))
             ->color('danger')->outlined()
             ->modalHeading(fn (array $arguments) => self::text('delete_title', ['name' => self::entry($arguments)?->name]))
@@ -82,7 +82,7 @@ final class ArchivePage extends Page
 
     public function cancelAction(): Action
     {
-        return Action::make('cancel')->label(self::text('cancel'))->color('gray')->requiresConfirmation()->modalDescription(self::text('cancel_help'))
+        return Action::make('cancel')->button()->label(self::text('cancel'))->color('gray')->requiresConfirmation()->modalDescription(self::text('cancel_help'))
             ->modalSubmitActionLabel(self::text('cancel'))
             ->action(fn (array $arguments) => self::attempt(fn () => Archiver::cancel(user(), (int) ($arguments['id'] ?? 0)), self::text('cancelled')));
     }

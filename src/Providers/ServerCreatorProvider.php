@@ -20,7 +20,7 @@ final class ServerCreatorProvider extends ServiceProvider
 
     public function register(): void
     {
-        ListServers::registerCustomHeaderActions(HeaderActionPosition::Before, Action::make('create_server')
+        ListServers::registerCustomHeaderActions(HeaderActionPosition::Before, Action::make('create_server')->button()
             ->label(fn () => trans('server-creator::strings.create.title'))
             ->icon(TablerIcon::Plus)
             ->url(fn () => CreateServer::getUrl(panel: 'app'))

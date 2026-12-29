@@ -1,0 +1,60 @@
+# Server Creator
+
+Plugin für [Pelican Panel](https://pelican.dev) 1.0.1: Nutzer erstellen, vergrößern, verkleinern, stilllegen und löschen ihre Spieleserver selbst. Du legst fest, welche Spiele und Paketgrößen es gibt und wer wie viel davon nutzen darf.
+
+## Einrichten
+
+1. Plugin installieren. Unter **Admin → Server erstellen** erscheinen vier neue Seiten.
+2. **Spiele:** Mit „+“ ein Egg auswählen. Ist der Minecraft Manager installiert, legt „Minecraft hinzufügen“ alle Arten auf einmal an.
+3. **Pakete:** „Beispielpakete anlegen“ oder eigene Größen eintragen.
+4. **Kapazität:** Prüfen, ob dein Node neue Server annimmt und freie Ports hat.
+5. **Limits:** Einzelnen Nutzern Server erlauben, oder im Zahnrad des Plugins allen. **Am Anfang darf niemand Server erstellen.**
+
+Im Zahnrad stehen auch die Links zu PayPal und Buy Me a Coffee. Ohne Link wird nichts angezeigt.
+
+## Neue Spiele hinzufügen
+
+Dafür ist kein Code nötig. Importiere das Egg und wähle es unter **Spiele** aus.
+
+- Einträge mit demselben Spiel stehen zusammen, zum Beispiel „Vanilla“ und „tModLoader“ unter „Terraria“.
+- „Danach wird der Nutzer gefragt“ bestimmt, welche Variablen des Eggs er ausfüllt. Hat eine Variable feste Möglichkeiten, wird daraus eine Auswahlliste.
+- „Feste Werte“ ersetzen den Standardwert aus dem Egg.
+
+## Minecraft
+
+Mit dem [Minecraft Manager](https://github.com/peterzw98/pelican-minecraft-manager) (ab 1.0.12) wählt der Nutzer Paper, Purpur, Spigot, Vanilla, Fabric, Quilt, Forge, NeoForge oder ein Modpack. Die Versionen kommen direkt vom jeweiligen Anbieter. Bei einem Modpack werden Software, Version und Java passend eingerichtet, danach installiert der Minecraft Manager das Modpack.
+
+Ohne den Minecraft Manager lassen sich Minecraft-Eggs wie jedes andere Egg anbieten.
+
+## Wie der Platz verteilt wird
+
+- Jeder Server zählt mit der vollen Größe seines Pakets, auch wenn er ausgeschaltet ist.
+- Ein neuer Server kommt auf den Node mit dem meisten freien RAM. Passt er nirgends, ist das Paket ausgebucht.
+- Die Überbelegung des Nodes wird beachtet. Steht sie auf „-1“, zählt nur die eingetragene Größe.
+- Ein Node ohne eingetragenen RAM oder Speicherplatz bekommt keine neuen Server, ebenso ein Node mit einem Server ohne Grenze. Die Seite „Kapazität“ zeigt den Grund.
+- Jeder Server braucht einen freien Port auf dem Node.
+- Mit einem Tag im Zahnrad bekommen nur Nodes mit diesem Tag neue Server.
+
+## Stilllegen
+
+Der Besitzer schaltet den Server aus und legt ihn auf der Seite „Paket“ still. Alle Dateien werden als Backup gesichert. Erst wenn der Node meldet, dass das Backup vollständig ist, wird der Server gelöscht. RAM, CPU, Port und der Platz im Limit sind dann wieder frei.
+
+Beim Zurückholen wählt er ein Paket, und der Server wird mit denselben Dateien und Einstellungen neu angelegt. Klappt das nicht, bleibt die Sicherung erhalten.
+
+- Die Sicherung belegt weiter Platz im Backup-Speicher. Wie viele es je Nutzer geben darf, steht im Zahnrad.
+- Ältere Backups, Zeitpläne und Mitbenutzer gehen verloren, und die Adresse kann sich ändern.
+- Server mit Datenbanken lassen sich nicht stilllegen, weil deren Inhalt nicht im Backup steht.
+- Die Sicherungen stehen im Panel unter **Backups**. Wer sie dort löscht, löscht auch den stillgelegten Server.
+- Nötig ist Wings ab 1.0.0.
+
+## Sicherheit
+
+Nutzer bekommen keine Rechte im Adminbereich. Spiel, Paket, Limit und Werte werden beim Erstellen noch einmal auf dem Server geprüft. Ändern und löschen kann nur der Besitzer, und nur Server, die mit diesem Plugin erstellt wurden.
+
+Die Seiten im Adminbereich haben eine eigene Berechtigung „Server Creator“ in den Rollen.
+
+## Entwickeln
+
+`sh tests/panel.sh` führt die Tests in einem Wegwerf-Container mit Pelican 1.0.1 aus.
+
+Lizenz: GPL-3.0

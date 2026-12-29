@@ -71,6 +71,14 @@ final class Minecraft
         return self::available() && NewServer::busy($server);
     }
 
+    /** The files of a deleted server are now on another one. */
+    public static function moved(string $from, string $to): void
+    {
+        if (self::available()) {
+            NewServer::moved($from, $to);
+        }
+    }
+
     private static function remember(string $key, callable $load, int $seconds): ?array
     {
         $entry = Cache::get("sc:$key");

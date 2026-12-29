@@ -57,7 +57,7 @@ final class PackagePage extends Page
 
     public function resizeAction(): Action
     {
-        return Action::make('resize')->requiresConfirmation()
+        return Action::make('resize')->button()->requiresConfirmation()
             ->modalHeading(fn (array $arguments) => self::text('resize_title', ['name' => Package::offered()->get((int) ($arguments['id'] ?? 0))?->name]))
             ->modalDescription(self::text('resize_help'))
             ->modalSubmitActionLabel(self::text('resize'))
@@ -66,7 +66,7 @@ final class PackagePage extends Page
 
     public function archiveAction(): Action
     {
-        return Action::make('archive')->label(self::text('archive'))->color('gray')->requiresConfirmation()
+        return Action::make('archive')->button()->label(self::text('archive'))->color('gray')->requiresConfirmation()
             ->modalHeading(self::text('archive_title'))->modalDescription(self::text('archive_confirm'))->modalSubmitActionLabel(self::text('archive'))
             ->action(function () {
                 $done = ArchivePage::attempt(function () {
@@ -82,7 +82,7 @@ final class PackagePage extends Page
 
     public function deleteAction(): Action
     {
-        return Action::make('delete')->label(self::text('delete'))->color('danger')->outlined()
+        return Action::make('delete')->button()->label(self::text('delete'))->color('danger')->outlined()
             ->modalHeading(self::text('delete_title'))->modalDescription(self::text('delete_help'))->modalSubmitActionLabel(self::text('delete_now'))
             ->schema(fn () => [TextInput::make('confirm')->label(self::text('confirm', ['name' => self::server()->name]))->required()->in([self::server()->name])
                 ->validationMessages(['in' => self::text('confirm_wrong')])->autocomplete(false)])

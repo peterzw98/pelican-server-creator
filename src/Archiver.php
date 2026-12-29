@@ -47,8 +47,11 @@ final class Archiver
             }
             $host = $server->node->backupHosts()->first() ?? BackupHost::doesntHave('nodes')->first() ?? throw new Refusal('archive_host');
             // Older nodes delete the backups together with the server.
-            if ($host->schema === 'wings' && version_compare($server->node->systemInformation()['version'] ?? '0', '1.0.0', '<')) {
-                throw new Refusal('archive_wings');
+            if ($host->schema === 'wings') {
+                $version = $server->node->systemInformation()['version'] ?? throw new Refusal('node');
+                if (version_compare($version, '1.0.0', '<')) {
+                    throw new Refusal('archive_wings');
+                }
             }
             self::requireOffline($server);
             $used = $server->retrieveResources()['disk_bytes'] ?? null;
@@ -218,6 +221,9 @@ final class Archiver
     {
         $restore = ServerRestore::where('server_id', $archive->server_id)->latest('id')->first();
         if ($restore?->status === ServerRestore::STATUS_COMPLETED) {
+            if ($archive->backup?->server_uuid) {
+                Minecraft::moved($archive->backup->server_uuid, $archive->server->uuid);
+            }
             self::discard($archive);
         } elseif ($restore?->status === ServerRestore::STATUS_FAILED) {
             // The new server has none or only a part of the files. Everything is still in the backup.

@@ -41,7 +41,7 @@ final class GameResource extends Resource
     public static function headerActions(): array
     {
         return [
-            Action::make('minecraft')
+            Action::make('minecraft')->button()
                 ->label(self::text('minecraft'))
                 ->color('gray')
                 ->visible(fn () => self::canCreate() && self::lacking())

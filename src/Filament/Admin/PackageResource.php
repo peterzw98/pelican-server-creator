@@ -37,7 +37,7 @@ final class PackageResource extends Resource
     public static function headerActions(): array
     {
         return [
-            Action::make('examples')->label(self::text('examples'))->color('gray')
+            Action::make('examples')->button()->label(self::text('examples'))->color('gray')
                 ->visible(fn () => self::canCreate() && !Package::exists())
                 ->action(function () {
                     abort_unless(self::canCreate() && !Package::exists(), 403);
