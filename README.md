@@ -2,9 +2,20 @@
 
 Plugin für [Pelican Panel](https://pelican.dev) 1.0.1: Nutzer erstellen, vergrößern, verkleinern, stilllegen und löschen ihre Spieleserver selbst. Du legst fest, welche Spiele und Paketgrößen es gibt und wer wie viel davon nutzen darf.
 
+**Version 1.0.0** für Pelican 1.0.1.
+
+## Installation
+
+1. Im Adminbereich unter Plugins „Von URL importieren“ wählen und `https://github.com/peterzw98/pelican-server-creator/archive/refs/heads/main.zip` eintragen. Alternativ `plugin.json`, `config`, `database`, `lang`, `resources` und `src` nach `plugins/server-creator` kopieren.
+2. Beim Plugin auf „Installieren“ klicken oder im Panelverzeichnis `php artisan p:plugin:install server-creator` ausführen.
+
+`QUEUE_CONNECTION` muss `database` sein, und ein Queue-Worker muss laufen. Das offizielle Docker-Image bringt ihn mit. Das Panel darf keinen Konfigurationscache verwenden (`php artisan config:cache` oder `optimize`), sonst wirken die Einstellungen aus dem Zahnrad nicht.
+
+**Update:** Gibt es eine neue Version, zeigt die Plugin-Liste das an. In den drei Punkten beim Plugin „Aktualisieren“ wählen.
+
 ## Einrichten
 
-1. Plugin installieren. Unter **Admin → Server erstellen** erscheinen vier neue Seiten.
+1. Unter **Admin → Server erstellen** findest du vier neue Seiten.
 2. **Spiele:** Mit „+“ ein Egg auswählen. Ist der Minecraft Manager installiert, legt „Minecraft hinzufügen“ alle Arten auf einmal an.
 3. **Pakete:** „Beispielpakete anlegen“ oder eigene Größen eintragen.
 4. **Kapazität:** Prüfen, ob dein Node neue Server annimmt und freie Ports hat.
@@ -52,6 +63,12 @@ Beim Zurückholen wählt er ein Paket, und der Server wird mit denselben Dateien
 Nutzer bekommen keine Rechte im Adminbereich. Spiel, Paket, Limit und Werte werden beim Erstellen noch einmal auf dem Server geprüft. Ändern und löschen kann nur der Besitzer, und nur Server, die mit diesem Plugin erstellt wurden.
 
 Die Seiten im Adminbereich haben eine eigene Berechtigung „Server Creator“ in den Rollen.
+
+## Noch nicht geprüft
+
+- Stilllegen mit Backups auf S3
+- Adminrollen mit eingeschränkten Rechten
+- Die Installation von Purpur, Spigot, Vanilla, Quilt, Forge und NeoForge über dieses Plugin
 
 ## Entwickeln
 
