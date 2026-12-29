@@ -1,0 +1,129 @@
+<?php
+
+namespace ServerCreator\Filament\Server;
+
+use App\Enums\TablerIcon;
+use App\Filament\App\Resources\Servers\Pages\ListServers;
+use App\Models\Server;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\TextInput;
+use Filament\Pages\Page;
+use ServerCreator\{Archiver, Creator, InstallPack, Units};
+use ServerCreator\Filament\App\ArchivePage;
+use ServerCreator\Models\{Creation, Package};
+
+/** Size and existence of a server. Only for its owner, and only if it was created with this plugin. */
+final class PackagePage extends Page
+{
+    protected static ?string $slug = 'package';
+
+    protected static string|BackedEnum|null $navigationIcon = TablerIcon::Package;
+
+    protected static ?int $navigationSort = 90;
+
+    protected string $view = 'server-creator::package';
+
+    public static function canAccess(): bool
+    {
+        $server = Filament::getTenant();
+
+        // A server whose installation failed can still be deleted here.
+        return $server instanceof Server && Creation::owned($server, user()) && (!$server->isInConflictState() || $server->isFailedInstall());
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return self::text('title');
+    }
+
+    public function getTitle(): string
+    {
+        return self::text('title');
+    }
+
+    private static function text(string $key, array $replace = []): string
+    {
+        return trans("server-creator::strings.package.$key", $replace);
+    }
+
+    private static function server(): Server
+    {
+        abort_unless(self::canAccess(), 403);
+
+        return Filament::getTenant();
+    }
+
+    public function resizeAction(): Action
+    {
+        return Action::make('resize')->requiresConfirmation()
+            ->modalHeading(fn (array $arguments) => self::text('resize_title', ['name' => Package::offered()->get((int) ($arguments['id'] ?? 0))?->name]))
+            ->modalDescription(self::text('resize_help'))
+            ->modalSubmitActionLabel(self::text('resize'))
+            ->action(fn (array $arguments) => ArchivePage::attempt(fn () => Creator::resize(self::server(), user(), (int) ($arguments['id'] ?? 0)), self::text('resized')));
+    }
+
+    public function archiveAction(): Action
+    {
+        return Action::make('archive')->label(self::text('archive'))->color('gray')->requiresConfirmation()
+            ->modalHeading(self::text('archive_title'))->modalDescription(self::text('archive_confirm'))->modalSubmitActionLabel(self::text('archive'))
+            ->action(function () {
+                $done = ArchivePage::attempt(function () {
+                    Archiver::store(self::server(), user());
+
+                    return true;
+                }, self::text('archive_started'));
+                if ($done) {
+                    $this->redirect(ArchivePage::getUrl(panel: 'app'));
+                }
+            });
+    }
+
+    public function deleteAction(): Action
+    {
+        return Action::make('delete')->label(self::text('delete'))->color('danger')->outlined()
+            ->modalHeading(self::text('delete_title'))->modalDescription(self::text('delete_help'))->modalSubmitActionLabel(self::text('delete_now'))
+            ->schema(fn () => [TextInput::make('confirm')->label(self::text('confirm', ['name' => self::server()->name]))->required()->in([self::server()->name])
+                ->validationMessages(['in' => self::text('confirm_wrong')])->autocomplete(false)])
+            ->action(function () {
+                $done = ArchivePage::attempt(function () {
+                    Creator::delete(self::server(), user());
+
+                    return true;
+                }, self::text('deleted'));
+                if ($done) {
+                    $this->redirect(ListServers::getUrl(panel: 'app'));
+                }
+            });
+    }
+
+    public function retry(): void
+    {
+        $creation = Creation::owned(self::server(), user());
+        if ($creation?->state === 'failed') {
+            $creation->update(['state' => 'waiting', 'problem' => null]);
+            InstallPack::dispatch($creation->id);
+        }
+    }
+
+    protected function getViewData(): array
+    {
+        $server = self::server();
+        $bytes = $server->retrieveResources()['disk_bytes'] ?? null;
+        $failed = $server->isFailedInstall();
+
+        return [
+            'server' => $server,
+            'creation' => $creation = Creation::owned($server, user()),
+            'used' => is_numeric($bytes) ? Units::memory((int) round($bytes / Units::step() ** 2)) : null,
+            'plans' => $failed ? collect() : Package::offered()->map(function (Package $package) use ($server, $creation) {
+                $current = $creation->package_id === $package->id;
+
+                return ['package' => $package, 'current' => $current, 'obstacle' => $current ? null : Creator::obstacle($server, user(), $package)];
+            }),
+            'archivable' => !$failed && config('server-creator.archives') > 0,
+            'archive_obstacle' => $failed ? null : Archiver::obstacle($server, user()),
+        ];
+    }
+}

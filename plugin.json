@@ -1,0 +1,19 @@
+{
+    "id": "server-creator",
+    "name": "Server Creator",
+    "author": "peterzw98",
+    "version": "0.1.0",
+    "description": "Nutzer erstellen, vergrößern und löschen ihre Spieleserver selbst",
+    "category": "plugin",
+    "url": "https://github.com/peterzw98/pelican-server-creator",
+    "update_url": null,
+    "namespace": "ServerCreator",
+    "class": "ServerCreatorPlugin",
+    "panels": [
+        "app",
+        "admin",
+        "server"
+    ],
+    "panel_version": "1.0.1",
+    "api_version": 1
+}
