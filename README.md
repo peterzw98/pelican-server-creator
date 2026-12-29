@@ -2,7 +2,7 @@
 
 Plugin für [Pelican Panel](https://pelican.dev) 1.0.1: Nutzer erstellen, vergrößern, verkleinern, stilllegen und löschen ihre Spieleserver selbst. Du legst fest, welche Spiele und Paketgrößen es gibt und wer wie viel davon nutzen darf.
 
-**Version 1.0.0** für Pelican 1.0.1.
+**Version 1.1.0** für Pelican 1.0.1.
 
 ## Installation
 

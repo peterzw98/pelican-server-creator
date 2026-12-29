@@ -18,7 +18,7 @@ use ServerCreator\Policies\AdminPolicy;
 
 final class ServerCreatorProvider extends ServiceProvider
 {
-    private const RELEASE = '1.0.0';
+    private const RELEASE = '1.1.0';
 
     public function register(): void
     {
