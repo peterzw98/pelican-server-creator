@@ -6,7 +6,7 @@ use App\Filament\Server\Pages\Console;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
-use ServerCreator\{Capacity, Creator, Minecraft, Refusal, Units};
+use ServerCreator\{Addresses, Capacity, Creator, Minecraft, Refusal, Units};
 use ServerCreator\Models\{Game, Limit, Package};
 
 /** The values here come from the browser. They only decide what is shown, Creator checks the order itself. */
@@ -34,6 +34,11 @@ final class CreateServer extends Page
     public ?int $package = null;
 
     public string $name = '';
+
+    public string $address = '';
+
+    /** Whether the user typed an address, which is then no longer derived from the name */
+    public bool $ownAddress = false;
 
     /** @var array<string, mixed> */
     public array $answers = [];
@@ -78,6 +83,18 @@ final class CreateServer extends Page
         $this->package = null;
     }
 
+    public function updatedName(): void
+    {
+        if (Addresses::enabled() && !$this->ownAddress) {
+            $this->address = trim($this->name) === '' ? '' : Addresses::suggest($this->name);
+        }
+    }
+
+    public function updatedAddress(): void
+    {
+        $this->ownAddress = trim($this->address) !== '';
+    }
+
     public function updatedCurseforge(): void
     {
         $this->pack = null;
@@ -89,7 +106,7 @@ final class CreateServer extends Page
         $this->resetValidation();
         try {
             // Without a choice the user gets what the page shows.
-            $server = Creator::create(user(), (int) $this->game, (int) ($this->package ?? $this->getViewData()['chosen']), $this->name, $this->answers, $this->version, $this->pack);
+            $server = Creator::create(user(), (int) $this->game, (int) ($this->package ?? $this->getViewData()['chosen']), $this->name, $this->answers, $this->version, $this->pack, $this->address);
         } catch (Refusal $e) {
             Notification::make()->danger()->title(trans('server-creator::strings.create.failed'))->body($e->getMessage())->send();
 
@@ -127,6 +144,7 @@ final class CreateServer extends Page
             'plans' => $plans,
             'chosen' => $chosen,
             'recommended' => $plans->firstWhere('recommended', true)['package'] ?? null,
+            'domain' => Addresses::enabled() ? config('server-creator.dns.domain') : null,
             'limit' => Limit::for(user()),
             'used' => Limit::used(user()),
             'ready' => $chosen !== null && $game && (!$kind || $this->version) && (!$modpacks || isset($details['kind'])),

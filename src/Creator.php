@@ -9,7 +9,7 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\{ConnectionException, RequestException};
 use Illuminate\Support\Facades\{Cache, RateLimiter};
 use Illuminate\Validation\ValidationException;
-use ServerCreator\Models\{Creation, Game, Limit, Package};
+use ServerCreator\Models\{Address, Creation, Game, Limit, Package};
 
 /** Creates, changes and deletes servers for users who have no such rights in the panel. Everything is checked here again, whatever the page sent. */
 final class Creator
@@ -32,7 +32,7 @@ final class Creator
     }
 
     /** @param  array<string, mixed>  $answers  Values for the variables the game asks for */
-    public static function create(User $user, int $game, int $package, string $name, array $answers = [], ?string $version = null, ?string $pack = null): Server
+    public static function create(User $user, int $game, int $package, string $name, array $answers = [], ?string $version = null, ?string $pack = null, string $address = ''): Server
     {
         $game = Game::offered()->get($game) ?? throw new Refusal('game');
         $package = Package::offered()->get($package) ?? throw new Refusal('package');
@@ -41,13 +41,24 @@ final class Creator
             throw new Refusal('name');
         }
         self::checkLimit($user, $package->memory);
+        $host = Addresses::enabled() ? Addresses::host(trim($address) ?: Addresses::suggest($name)) : null;
         self::throttle($user);
-        // Asks the vendors, so it must not hold up other orders.
+        // Both ask others, so they must not hold up other orders.
+        if ($host) {
+            Addresses::requireFree($host);
+        }
         $settings = self::settings($game, $answers, $version, $pack);
         $pack = $game->egg_id ? null : $pack;
 
-        return self::place($user, $package, $name, $settings, fn (Server $server) => Creation::create(['server_id' => $server->id,
-            'package_id' => $package->id, 'pack' => $pack, 'state' => $pack ? 'waiting' : null]));
+        $server = self::place($user, $package, $name, $settings, function (Server $server) use ($package, $pack, $host) {
+            Creation::create(['server_id' => $server->id, 'package_id' => $package->id, 'pack' => $pack, 'state' => $pack ? 'waiting' : null]);
+            if ($host) {
+                Addresses::claim($server, $host);
+            }
+        });
+        Addresses::changed(Address::firstWhere('server_id', $server->id));
+
+        return $server;
     }
 
     /** Sets up a server on the best node. @param  Closure(Server): mixed  $record  Runs before the node is asked, so its entries exist when the node reports back */

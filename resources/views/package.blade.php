@@ -29,6 +29,18 @@
             </div>
         </section>
     @endif
+    @if ($addresses)
+        <section class="sc-part" @if ($address?->state === 'pending') wire:poll.10s @endif>
+            <h2>{{ $t('address') }}</h2>
+            @if ($address)
+                <p style="overflow-wrap:anywhere"><b>{{ $address->host }}</b></p>
+                @if ($address->state !== 'ready')<p role="status" class="{{ $address->state === 'taken' ? 'sc-bad' : 'sc-soft' }}">{{ $t("address_{$address->state}") }}</p>@endif
+            @else
+                <p class="sc-soft">{{ $t('address_none') }}</p>
+            @endif
+            <div class="sc-go">{{ $this->addressAction }}</div>
+        </section>
+    @endif
     @if ($archivable)
         <section class="sc-part">
             <h2>{{ $t('archive_title') }}</h2>

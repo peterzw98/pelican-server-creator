@@ -14,7 +14,7 @@ use Illuminate\Http\Client\{ConnectionException, RequestException};
 use Illuminate\Support\Facades\{Cache, DB};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use ServerCreator\Models\{Archive, Creation, Package};
+use ServerCreator\Models\{Address, Archive, Creation, Package};
 use Throwable;
 
 /**
@@ -67,11 +67,15 @@ final class Archiver
                         'name' => trans('server-creator::strings.archive.backup', ['name' => $server->name]), 'ignored_files' => [], 'backup_host_id' => $host->id,
                         'is_locked' => true, 'is_scheduled' => false, 'pelican_config' => app(ServerConfigExporterService::class)->handle($server)]);
 
-                    return [Archive::create(['user_id' => $user->id, 'server_id' => $server->id, 'backup_id' => $backup->id, 'egg_id' => $server->egg_id,
+                    $archive = Archive::create(['user_id' => $user->id, 'server_id' => $server->id, 'backup_id' => $backup->id, 'egg_id' => $server->egg_id,
                         'package_id' => $creation->package_id, 'name' => $server->name,
                         'disk' => is_numeric($used) && $used > 0 ? (int) ceil($used / Units::step() ** 2) : $server->disk,
                         'settings' => ['image' => $server->image, 'startup' => $server->startup, 'environment' => $server->variables()->get()
-                            ->mapWithKeys(fn ($variable) => [$variable->env_variable => (string) ($variable->server_value ?? $variable->default_value)])->all()]]), $backup];
+                            ->mapWithKeys(fn ($variable) => [$variable->env_variable => (string) ($variable->server_value ?? $variable->default_value)])->all()]]);
+                    // The name stays taken as long as the server can come back.
+                    Address::where('server_id', $server->id)->update(['archive_id' => $archive->id]);
+
+                    return [$archive, $backup];
                 });
                 app(BackupAdapterService::class)->get($host->schema)->createBackup($backup);
             } catch (Throwable $e) {
@@ -148,13 +152,17 @@ final class Archiver
                 throw new Refusal('archive_egg');
             }
             try {
-                return Creator::place($user, $package, $archive->name, $archive->settings + ['egg_id' => $archive->egg_id, 'skip_scripts' => true, 'start_on_completion' => false],
+                $server = Creator::place($user, $package, $archive->name, $archive->settings + ['egg_id' => $archive->egg_id, 'skip_scripts' => true, 'start_on_completion' => false],
                     function (Server $server) use ($archive, $package) {
                         Creation::create(['server_id' => $server->id, 'package_id' => $package->id]);
                         app(ServerRestoreService::class)->create($server, RestoreSource::backup($archive->backup), false);
                         // If the node refuses, the panel deletes the server, which frees the entry again.
                         $archive->fill(['server_id' => $server->id, 'restoring' => true, 'problem' => null])->save();
+                        Address::where('archive_id', $archive->id)->update(['server_id' => $server->id]);
                     });
+                Addresses::changed(Address::firstWhere('server_id', $server->id));
+
+                return $server;
             } catch (ValidationException $e) {
                 report($e);
                 throw new Refusal('archive_egg');
@@ -184,7 +192,9 @@ final class Archiver
                 throw new Refusal('node');
             }
         }
+        $address = Address::where('archive_id', $archive->id)->whereNull('server_id')->first();
         $archive->delete();
+        Addresses::changed($address);
     }
 
     /** Runs in the queue after the node reported the end of a backup or a restore. Can be repeated at any point. */

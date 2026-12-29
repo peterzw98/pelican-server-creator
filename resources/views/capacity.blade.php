@@ -30,5 +30,13 @@
             <tbody>@foreach ($packages as $entry)<tr><td>{{ $entry['package']->name }}</td><td>{{ Units::memory($entry['package']->memory) }}</td><td>@if ($entry['slots']){{ $entry['slots'] }}@else<span class="sc-warn">{{ trans('server-creator::strings.notes.full') }}</span>@endif</td></tr>@endforeach</tbody>
         </table>
     @endif
+    @if ($addresses->isNotEmpty())
+        <h2 style="margin-top:2rem">{{ $t('addresses') }}</h2>
+        <p class="sc-soft">{{ $t('addresses_help') }}</p>
+        <table>
+            <thead><tr><th scope="col">{{ $t('address') }}</th><th scope="col">{{ $t('problem') }}</th></tr></thead>
+            <tbody>@foreach ($addresses as $host => $problem)<tr><td style="overflow-wrap:anywhere">{{ $host }}</td><td style="overflow-wrap:anywhere">{{ $problem }}</td></tr>@endforeach</tbody>
+        </table>
+    @endif
 </div>
 </x-filament-panels::page>

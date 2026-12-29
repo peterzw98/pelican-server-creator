@@ -10,9 +10,9 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Page;
-use ServerCreator\{Archiver, Creator, InstallPack, Units};
+use ServerCreator\{Addresses, Archiver, Creator, InstallPack, Units};
 use ServerCreator\Filament\App\ArchivePage;
-use ServerCreator\Models\{Creation, Package};
+use ServerCreator\Models\{Address, Creation, Package};
 
 /** Size and existence of a server. Only for its owner, and only if it was created with this plugin. */
 final class PackagePage extends Page
@@ -62,6 +62,19 @@ final class PackagePage extends Page
             ->modalDescription(self::text('resize_help'))
             ->modalSubmitActionLabel(self::text('resize'))
             ->action(fn (array $arguments) => ArchivePage::attempt(fn () => Creator::resize(self::server(), user(), (int) ($arguments['id'] ?? 0)), self::text('resized')));
+    }
+
+    public function addressAction(): Action
+    {
+        return Action::make('address')->button()->label(self::text('address_change'))->color('gray')
+            ->modalHeading(self::text('address_change'))->modalDescription(self::text('address_warning'))->modalSubmitActionLabel(self::text('address_save'))
+            ->schema(fn () => [TextInput::make('label')->label(self::text('address'))->required()->maxLength(40)->suffix('.'.config('server-creator.dns.domain'))->autocomplete(false)
+                ->default(fn () => ($host = Address::firstWhere('server_id', self::server()->id)?->host) ? strstr($host, '.', true) : Addresses::suggest(self::server()->name))])
+            ->action(fn (array $data) => ArchivePage::attempt(function () use ($data) {
+                Addresses::change(self::server(), user(), $data['label']);
+
+                return true;
+            }, self::text('address_saved')));
     }
 
     public function archiveAction(): Action
@@ -122,6 +135,8 @@ final class PackagePage extends Page
 
                 return ['package' => $package, 'current' => $current, 'obstacle' => $current ? null : Creator::obstacle($server, user(), $package)];
             }),
+            'addresses' => !$failed && Addresses::enabled(),
+            'address' => Address::firstWhere('server_id', $server->id),
             'archivable' => !$failed && config('server-creator.archives') > 0,
             'archive_obstacle' => $failed ? null : Archiver::obstacle($server, user()),
         ];

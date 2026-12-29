@@ -5,8 +5,8 @@ namespace ServerCreator\Filament\Admin;
 use App\Enums\TablerIcon;
 use BackedEnum;
 use Filament\Pages\Page;
-use ServerCreator\Capacity;
-use ServerCreator\Models\Package;
+use ServerCreator\{Addresses, Capacity};
+use ServerCreator\Models\{Address, Package};
 
 final class CapacityPage extends Page
 {
@@ -42,6 +42,6 @@ final class CapacityPage extends Page
     {
         $nodes = Capacity::nodes();
 
-        return ['nodes' => $nodes, 'packages' => Package::offered()->map(fn (Package $package) => ['package' => $package, 'slots' => Capacity::slots($package, $nodes)])];
+        return ['nodes' => $nodes, 'addresses' => Address::whereNotNull('problem')->orderBy('host')->limit(50)->get()->mapWithKeys(fn (Address $address) => [$address->host => Addresses::explain($address->problem)]), 'packages' => Package::offered()->map(fn (Package $package) => ['package' => $package, 'slots' => Capacity::slots($package, $nodes)])];
     }
 }

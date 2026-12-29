@@ -46,6 +46,36 @@ Ohne den Minecraft Manager lassen sich Minecraft-Eggs wie jedes andere Egg anbie
 - Jeder Server braucht einen freien Port auf dem Node.
 - Mit einem Tag im Zahnrad bekommen nur Nodes mit diesem Tag neue Server.
 
+## Ports
+
+Jeder Server braucht einen Port, der von außen erreichbar ist. Gib dafür im Router einen festen Bereich frei, zum Beispiel 25600 bis 25649 für TCP und UDP, und lege genau diesen Bereich beim Node unter „Allocations“ an. Freie Ports, die nicht freigegeben sind, löschst du dort. Sonst bekommt ein neuer Server einen davon.
+
+Das Plugin vergibt einen Port je Server. Spiele, die beim Start mehrere brauchen, laufen damit nicht.
+
+## Eigene Adressen (optional)
+
+Auf Wunsch bekommt jeder neue Server einen Namen unter deiner Domain, zum Beispiel `survival.example.com`. Das geht zurzeit mit IONOS und ist **von Anfang an aus**.
+
+Solange es aus ist, zeigt das Plugin nichts davon an, fragt keinen Anbieter und ändert keinen Alias. Liegt deine Domain woanders, etwa bei Cloudflare, lass es aus. Einträge von Hand oder ein anderes Plugin wie [Subdomains](https://github.com/pelican-dev/plugins/tree/main/subdomains) kommen sich dann nicht in die Quere. Beides zusammen einzuschalten ist nicht vorgesehen.
+
+So schaltest du es im Zahnrad ein:
+
+1. Bei IONOS einen Namen anlegen, der auf deine öffentliche IP zeigt, zum Beispiel `node.example.com`. Das ist das **Ziel** für alle Server. Haben deine Nodes verschiedene IPs, lass das Feld leer, dann gilt der Name des jeweiligen Nodes.
+2. In der [IONOS-Entwicklerkonsole](https://developer.hosting.ionos.de/) einen API-Schlüssel erstellen und mit der Domain eintragen. Er kann alle Domains des Kontos ändern und steht danach in der `.env` des Panels. Behandle ihn wie ein Passwort.
+3. Beim Speichern prüft das Plugin Schlüssel und Domain und meldet das Ergebnis.
+
+| Angelegt wird | Beispiel |
+|---|---|
+| CNAME | `survival.example.com` → `node.example.com` |
+| SRV, nur Minecraft Java | `_minecraft._tcp.survival.example.com` → `node.example.com`, Port 25600 |
+| Alias am Port im Panel | `survival.example.com`, bei Minecraft Java ohne Port |
+
+- Der Name wird aus dem Servernamen vorgeschlagen. Der Besitzer kann ihn auf der Seite „Paket“ ändern. Dort bekommen auch Server eine Adresse, die vorher mit dem Plugin erstellt wurden.
+- Namen, zu denen es bei IONOS schon Einträge gibt, werden abgelehnt. Geändert und gelöscht werden nur Einträge, die das Plugin selbst angelegt hat.
+- Beim Löschen verschwinden die Einträge. Bei stillgelegten Servern verschwinden sie auch, der Name bleibt aber reserviert.
+- Antwortet IONOS nicht, wird der Server trotzdem erstellt. Alle fünf Minuten wird es noch einmal versucht. Dafür muss der Cronjob des Panels laufen. Den Grund siehst du unter „Kapazität“.
+- Schaltest du es später aus, bleiben die Einträge bei IONOS stehen. Willst du das Plugin deinstallieren, lösche vorher die Server oder danach die Einträge von Hand.
+
 ## Stilllegen
 
 Der Besitzer schaltet den Server aus und legt ihn auf der Seite „Paket“ still. Alle Dateien werden als Backup gesichert. Erst wenn der Node meldet, dass das Backup vollständig ist, wird der Server gelöscht. RAM, CPU, Port und der Platz im Limit sind dann wieder frei.
@@ -66,6 +96,7 @@ Die Seiten im Adminbereich haben eine eigene Berechtigung „Server Creator“ i
 
 ## Noch nicht geprüft
 
+- Adressen mit einem echten IONOS-Konto. Geprüft ist es mit einem nachgebauten Dienst.
 - Stilllegen mit Backups auf S3
 - Adminrollen mit eingeschränkten Rechten
 - Die Installation von Purpur, Spigot, Vanilla, Quilt, Forge und NeoForge über dieses Plugin

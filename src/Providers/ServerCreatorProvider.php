@@ -7,11 +7,13 @@ use App\Events\Server\{BackupCompleted, Installed};
 use App\Filament\App\Resources\Servers\Pages\ListServers;
 use App\Models\{Role, ServerRestore};
 use Filament\Actions\Action;
+use App\Models\Server;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\{Artisan, Cache, Event, Gate};
 use Illuminate\Support\ServiceProvider;
 use ServerCreator\Filament\App\{CreateServer, Overview};
-use ServerCreator\{FinishArchive, InstallPack};
-use ServerCreator\Models\{Archive, Creation, Game, Limit, Package};
+use ServerCreator\{Addresses, FinishArchive, InstallPack};
+use ServerCreator\Models\{Address, Archive, Creation, Game, Limit, Package};
 use ServerCreator\Policies\AdminPolicy;
 
 final class ServerCreatorProvider extends ServiceProvider
@@ -53,6 +55,13 @@ final class ServerCreatorProvider extends ServiceProvider
                 FinishArchive::dispatch($archive->id)->delay(5);
             }
         });
+        Server::deleting(fn (Server $server) => Addresses::forget($server));
+        Server::updated(function (Server $server) {
+            if ($server->wasChanged('allocation_id')) {
+                Addresses::changed(Address::firstWhere('server_id', $server->id));
+            }
+        });
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(fn () => Addresses::sweep())->everyFiveMinutes()->name('server-creator:addresses')->onOneServer());
         // Workers keep the old code and settings in memory until they are restarted.
         if (!$this->app->runningInConsole()) {
             rescue(function () {

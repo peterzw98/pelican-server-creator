@@ -143,7 +143,12 @@
     </dl>
     <form wire:submit="create">
         <label for="sc-name">{{ $t('name') }}</label>
-        <input type="text" id="sc-name" wire:model="name" maxlength="40" required autocomplete="off">
+        <input type="text" id="sc-name" @if ($domain) wire:model.live.blur="name" @else wire:model="name" @endif maxlength="40" required autocomplete="off">
+        @if ($domain)
+            <label for="sc-address" style="margin-top:1rem">{{ $t('address') }}</label>
+            <input type="text" id="sc-address" wire:model.live.blur="address" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="sc-address-help">
+            <p class="sc-small sc-soft" id="sc-address-help" style="margin-top:.375rem;overflow-wrap:anywhere">{{ $t('address_help', ['address' => ($address ?: $t('address_example')).'.'.$domain]) }}</p>
+        @endif
         <div class="sc-small" style="margin:1rem 0">
             @php($size = $chosen ? $plans[$chosen]['package']->memory : 0)
             @if ($limit->memory > 0)

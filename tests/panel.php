@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\{Cache, DB, Http, RateLimiter};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
-use ServerCreator\{Archiver, Capacity, Creator, FinishArchive, InstallPack, Minecraft, Refusal};
+use ServerCreator\{Addresses, Archiver, Capacity, Creator, FinishArchive, InstallPack, Minecraft, Refusal};
 use ServerCreator\Filament\Admin\{CapacityPage, GameResource, LimitResource, ManageGames, ManageLimits, ManagePackages, PackageResource};
 use ServerCreator\Filament\App\{ArchivePage, CreateServer, Overview};
 use ServerCreator\Filament\Server\PackagePage;
-use ServerCreator\Models\{Archive, Creation, Game, Limit, Package};
+use ServerCreator\Models\{Address, Archive, Creation, Game, Limit, Package};
 
 require getcwd().'/vendor/autoload.php';
 $app = require getcwd().'/bootstrap/app.php';
@@ -339,6 +339,207 @@ try {
     $creation->update(['pack'=>'abc12345', 'state'=>'waiting']);
     (new InstallPack($creation->id))->failed(new RuntimeException('x'));
     check($creation->refresh()->state === 'failed' && $creation->problem !== '', 'failed modpack is shown');
+
+    // Addresses: switched off, nothing of them may be noticed, for example next to another plugin for DNS
+    $wings->state = 'offline';
+    config(['server-creator.archives'=>5]);
+    RateLimiter::clear("sc:create:$owner->id");
+    Allocation::whereNull('server_id')->update(['ip_alias'=>'by-hand.test']);
+    $jobs = fn () => DB::table('jobs')->where('payload', 'like', '%SyncAddress%')->count();
+    foreach (['', 'ionos'] as $provider) {
+        // Half filled in is off as well.
+        config(['server-creator.dns'=>['provider'=>$provider, 'domain'=>$provider ? '' : 'example.com', 'target'=>'', 'ionos_key'=>'k']]);
+        $plain = $make($owner);
+        $plain->update(['status'=>null]);
+        Filament::setCurrentPanel(Filament::getPanel('app'));
+        check(!Addresses::enabled() && !str_contains(Livewire::test(CreateServer::class)->html(), 'sc-address'), 'no field without a provider');
+        Filament::setCurrentPanel(Filament::getPanel('server'));
+        Filament::setTenant($plain, isQuiet: true);
+        check(!str_contains(Livewire::test(PackagePage::class)->html(), 'Adresse'), 'no section without a provider');
+        refuses(fn () => Addresses::change($plain, $owner, 'x'), 'address', 'no address without a provider');
+        Addresses::sweep();
+        check($plain->allocation->refresh()->ip_alias === 'by-hand.test' && Address::count() === 0 && $jobs() === 0, 'alias of somebody else is left alone');
+        Creator::delete($plain, $owner);
+        check(Allocation::where('ip_alias', 'by-hand.test')->whereNull('server_id')->count() === 2, 'also after the server is gone');
+    }
+
+    // A provider that answers like IONOS
+    $dns = (object) ['mode'=>'ok', 'log'=>[], 'records'=>['r1'=>['id'=>'r1', 'name'=>'hand.example.com', 'type'=>'A', 'content'=>'1.2.3.4'], 'r2'=>['id'=>'r2', 'name'=>'_minecraft._tcp.old.example.com', 'type'=>'SRV', 'content'=>'0 1 x.example.com']], 'next'=>10];
+    $own = $dns->records;
+    Http::fake(['https://api.hosting.ionos.com/*' => function ($request) use ($dns) {
+        $path = Str::after(parse_url($request->url(), PHP_URL_PATH), '/dns/v1');
+        $dns->log[] = $request->method().' '.$path;
+        if ($request->header('X-API-Key') !== ['pre.secret']) {
+            return Http::response([['code'=>'UNAUTHORIZED']], 401);
+        }
+        if ($dns->mode === 'down') {
+            return Http::response('oops', 500);
+        }
+        if ($request->method() === 'POST') {
+            $added = [];
+            foreach ($request->data() as $record) {
+                $id = 'n'.$dns->next++;
+                $added[] = $dns->records[$id] = ['id'=>$id, 'rootName'=>'example.com'] + $record;
+            }
+
+            return $dns->mode === 'lost' ? Http::response('', 502) : Http::response($added, 201);
+        }
+        if ($request->method() === 'DELETE') {
+            $id = basename($path);
+            $known = isset($dns->records[$id]);
+            unset($dns->records[$id]);
+
+            return Http::response('', $known ? 200 : 404);
+        }
+        if ($path === '/zones') {
+            return Http::response([['id'=>'z0', 'name'=>'ample.com', 'type'=>'NATIVE'], ['id'=>'z1', 'name'=>'example.com', 'type'=>'NATIVE']]);
+        }
+        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+        return Http::response(['id'=>'z1', 'name'=>'example.com', 'records'=>array_values(array_filter($dns->records, fn ($record) => str_ends_with($record['name'], $query['suffix'])))]);
+    }]);
+    config(['server-creator.dns'=>['provider'=>'ionos', 'domain'=>'example.com', 'target'=>'node.example.com', 'ionos_key'=>'pre.secret']]);
+    $made = function () use ($dns, &$own) {
+        return collect($dns->records)->diffKeys($own)->map(fn ($record) => "{$record['name']} {$record['type']} {$record['content']}")->sort()->values()->all();
+    };
+    $named = fn (string $label, string $name = 'Welt') => tap(Creator::create($owner, $game->id, $small->id, $name, ['WORLD'=>'w'], address: $label), fn (Server $server) => $server->update(['status'=>null]));
+    $sync = function () {
+        Addresses::sweep();
+        Address::pluck('id')->each(fn ($id) => Addresses::sync($id));
+    };
+    foreach (['Ü', 'a.b', '-a', 'a b', 'xn--a', str_repeat('a', 41), "a\n.b", '*'] as $bad) {
+        refuses(fn () => Addresses::host($bad), 'address', 'invalid name');
+    }
+    foreach (['www', 'node', 'MAIL '] as $bad) {
+        refuses(fn () => Addresses::host($bad), 'address_taken', "reserved name $bad");
+    }
+    check(Addresses::suggest('Mein Überlebens-Server!') === 'mein-ueberlebens-server' && Addresses::suggest('💥') === 'server' && Addresses::suggest('www') === 'www-2', 'suggested names');
+    $count = Server::count();
+    refuses(fn () => $named('hand'), 'address_taken', 'record made by hand');
+    refuses(fn () => $named('old'), 'address_taken', 'SRV record made by hand');
+    check(Server::count() === $count && Address::count() === 0 && $dns->records === $own, 'nothing was created for a taken name');
+
+    RateLimiter::clear("sc:create:$owner->id");
+    $wings->refuse = true;
+    refuses(fn () => $named('welt'), 'node', 'node that does not answer');
+    $wings->refuse = false;
+    check(Address::count() === 0, 'the name is free again');
+    $world = $named('');
+    $address = Address::first();
+    check($address->host === 'welt.example.com' && $jobs() === 1 && $world->allocation->refresh()->ip_alias === 'by-hand.test' && $made() === [], 'name from the server, the alias waits for the records');
+    Addresses::sync($address->id);
+    check($made() === ['welt.example.com CNAME node.example.com'] && $address->refresh()->state === 'ready', 'other games get a CNAME');
+    check($world->allocation->refresh()->display_address === 'welt.example.com:'.$world->allocation->port, 'other games show the port');
+    $dns->log = [];
+    Addresses::sync($address->id);
+    check($dns->log === [], 'a second run changes nothing');
+    refuses(fn () => Addresses::host('welt'), 'address_taken', 'name of another server');
+    check(Addresses::suggest('Welt') === 'welt-2', 'next free name');
+
+    // Minecraft
+    $egg->update(['features'=>['eula']]);
+    $address->update(['state'=>'pending']);
+    $world->update(['allocation_id'=>$world->allocation_id]);
+    Addresses::change($world, $owner, 'block');
+    $dns->mode = 'lost';
+    Addresses::sync($address->id);
+    check($address->refresh()->state === 'pending' && str_contains(Addresses::explain($address->problem), '502') && $address->alias === null && $world->allocation->refresh()->ip_alias === 'by-hand.test', 'no answer: tried again later');
+    $dns->mode = 'ok';
+    $sync();
+    $port = $world->allocation->port;
+    check($made() === ['_minecraft._tcp.block.example.com SRV 0 '.$port.' node.example.com', 'block.example.com CNAME node.example.com'] && $address->refresh()->state === 'ready' && !$address->problem, 'records of the lost answer are not created twice, the old name is gone');
+    check($world->allocation->refresh()->display_address === 'block.example.com', 'Minecraft shows no port');
+    $spare = Allocation::whereNull('server_id')->first();
+    $spare->update(['server_id'=>$world->id]);
+    $world->update(['allocation_id'=>$spare->id]);
+    $sync();
+    check($made()[0] === "_minecraft._tcp.block.example.com SRV 0 $spare->port node.example.com" && count($made()) === 2 && $spare->refresh()->ip_alias === 'block.example.com' && Allocation::firstWhere('port', $port)->ip_alias === 'by-hand.test', 'records and alias follow the port');
+    refuses(fn () => Addresses::change($world, $other, 'mine'), 'owner', 'only the owner changes the address');
+    $dns->records['r3'] = $own['r3'] = ['id'=>'r3', 'name'=>'late.example.com', 'type'=>'A', 'content'=>'1.1.1.1'];
+
+    // Pages
+    Filament::setCurrentPanel(Filament::getPanel('server'));
+    Filament::setTenant($world, isQuiet: true);
+    act(PackagePage::class, 'address', ['label'=>'late']);
+    check($address->refresh()->host === 'block.example.com', 'taken name is refused on the page');
+    act(PackagePage::class, 'address', ['label'=>'Neu']);
+    $sync();
+    check($address->refresh()->host === 'neu.example.com' && count($made()) === 2 && str_contains(Livewire::test(PackagePage::class)->html(), 'neu.example.com'), 'changed on the page');
+    Filament::setCurrentPanel(Filament::getPanel('app'));
+    $page = Livewire::test(CreateServer::class)->set('name', 'Größe Neu');
+    check($page->get('address') === 'groesse-neu', 'address follows the name');
+    check($page->set('address', 'eigen')->set('name', 'Anders')->get('address') === 'eigen', 'until the user types one');
+
+    // Putting away keeps the name
+    Archiver::store($world, $owner);
+    $archive = Archive::latest('id')->first();
+    check($address->refresh()->archive_id === $archive->id && count($made()) === 2, 'records stay while the files are saved');
+    $report($archive->backup, true);
+    $finish($archive);
+    check($spare->refresh()->ip_alias === 'by-hand.test' && $spare->show_port, 'a free port has its old alias again');
+    $sync();
+    check($made() === [] && $address->refresh()->host === 'neu.example.com' && $address->state === 'ready', 'records are gone, the name is kept');
+    refuses(fn () => Addresses::host('neu'), 'address_taken', 'name of a server that was put away');
+    $dns->mode = 'down';
+    $world = Archiver::restore($owner, $archive->id, $small->id);
+    $sync();
+    check($address->refresh()->server_id === $world->id && $address->state === 'pending', 'restored without the provider');
+    ServerRestore::latest('id')->first()->update(['status'=>ServerRestore::STATUS_COMPLETED]);
+    $finish($archive);
+    $dns->mode = 'ok';
+    $sync();
+    check(count($made()) === 2 && str_contains($made()[0], ' '.$world->allocation->port.' ') && $address->refresh()->archive_id === null, 'same name with the new port');
+    $world->update(['status'=>null]);
+
+    // Deleting, also past this plugin and during an outage
+    $dns->mode = 'down';
+    $late = $named('');
+    check(Address::where('server_id', $late->id)->value('host') === 'welt.example.com', 'servers are created without the provider');
+    app(ServerDeletionService::class)->handle($world);
+    $sync();
+    check(count($made()) === 2 && $address->refresh()->server_id === null, 'records wait for the provider');
+    $dns->mode = 'ok';
+    unset($dns->records[$address->records[0]['id']]);
+    $sync();
+    check($made() === ['_minecraft._tcp.welt.example.com SRV 0 '.$late->allocation->port.' node.example.com', 'welt.example.com CNAME node.example.com'] && Address::count() === 1, 'only the records of the deleted server are removed');
+    Archiver::store($late, $owner);
+    $archive = Archive::latest('id')->first();
+    $report($archive->backup, true);
+    $finish($archive);
+    $sync();
+    Archiver::delete($owner, $archive->id);
+    $sync();
+    check(Address::count() === 0 && $made() === [], 'the name is free after the saved server is deleted');
+    config(['server-creator.dns.ionos_key'=>'wrong']);
+    $locked = $named('schluessel');
+    $sync();
+    check(str_contains(Addresses::explain(Address::first()->problem), 'API-Schlüssel'), 'wrong key is explained to administrators');
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    auth()->setUser($admin);
+    check(str_contains(Livewire::test(CapacityPage::class)->html(), 'schluessel.example.com'), 'problems are listed for administrators');
+    auth()->setUser($owner);
+    config(['server-creator.dns.ionos_key'=>'pre.secret', 'server-creator.dns.target'=>'']);
+    $node->update(['fqdn'=>'10.0.0.1']);
+    $sync();
+    check(str_contains(Addresses::explain(Address::first()->problem), '10.0.0.1'), 'an IP cannot be a target');
+    $node->update(['fqdn'=>'wings.test']);
+    $sync();
+    check($made()[1] === 'schluessel.example.com CNAME wings.test', 'without a target the node is used');
+    // Switched off later: the server can be deleted, its records wait.
+    config(['server-creator.dns.provider'=>'']);
+    Creator::delete($locked, $owner);
+    $dns->log = [];
+    $sync();
+    check($dns->log === [] && Address::count() === 1 && Allocation::where('ip_alias', 'like', '%example.com')->doesntExist(), 'switched off: no requests, no alias left');
+    config(['server-creator.dns.provider'=>'ionos']);
+    $sync();
+    check(Address::count() === 0 && array_intersect_key($dns->records, $own) === $own && $made() === [], 'records made by hand were never touched');
+    check(!array_filter($dns->log, fn ($line) => preg_match('/^(PUT|PATCH)/', $line)), 'zones are never replaced');
+    check(collect(app(Illuminate\Console\Scheduling\Schedule::class)->events())->contains(fn ($event) => $event->description === 'server-creator:addresses'), 'open entries are tried again by the schedule');
+    $settings = (new ServerCreator\ServerCreatorPlugin)->getSettingsForm();
+    check(count($settings) > 3 && config('server-creator.dns.domain') === 'example.com', 'settings');
+    config(['server-creator.dns.provider'=>'']);
+    $egg->update(['features'=>[]]);
 
     // Administration
     Filament::setCurrentPanel(Filament::getPanel('admin'));
