@@ -2,7 +2,7 @@
 
 Plugin für [Pelican Panel](https://pelican.dev) 1.0.1: Nutzer erstellen, vergrößern, verkleinern, stilllegen und löschen ihre Spieleserver selbst. Du legst fest, welche Spiele und Paketgrößen es gibt und wer wie viel davon nutzen darf.
 
-**Version 1.1.0** für Pelican 1.0.1.
+**Version 1.1.1** für Pelican 1.0.1.
 
 ## Installation
 
@@ -70,7 +70,7 @@ So schaltest du es im Zahnrad ein:
 | SRV, nur Minecraft Java | `_minecraft._tcp.survival.example.com` → `node.example.com`, Port 25600 |
 | Alias am Port im Panel | `survival.example.com`, bei Minecraft Java ohne Port |
 
-- Der Name wird aus dem Servernamen vorgeschlagen. Der Besitzer kann ihn auf der Seite „Paket“ ändern. Dort bekommen auch Server eine Adresse, die vorher mit dem Plugin erstellt wurden.
+- Beim Erstellen ergibt sich die Adresse aus dem Servernamen und wird nur angezeigt. Der Besitzer kann sie später auf der Seite „Paket“ ändern. Dort bekommen auch Server eine Adresse, die vorher mit dem Plugin erstellt wurden.
 - Namen, zu denen es bei IONOS schon Einträge gibt, werden abgelehnt. Geändert und gelöscht werden nur Einträge, die das Plugin selbst angelegt hat.
 - Beim Löschen verschwinden die Einträge. Bei stillgelegten Servern verschwinden sie auch, der Name bleibt aber reserviert.
 - Antwortet IONOS nicht, wird der Server trotzdem erstellt. Alle fünf Minuten wird es noch einmal versucht. Dafür muss der Cronjob des Panels laufen. Den Grund siehst du unter „Kapazität“.

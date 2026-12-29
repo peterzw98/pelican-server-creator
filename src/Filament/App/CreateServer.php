@@ -3,6 +3,7 @@
 namespace ServerCreator\Filament\App;
 
 use App\Filament\Server\Pages\Console;
+use App\Services\Servers\RandomWordService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
@@ -34,11 +35,6 @@ final class CreateServer extends Page
     public ?int $package = null;
 
     public string $name = '';
-
-    public string $address = '';
-
-    /** Whether the user typed an address, which is then no longer derived from the name */
-    public bool $ownAddress = false;
 
     /** @var array<string, mixed> */
     public array $answers = [];
@@ -83,16 +79,9 @@ final class CreateServer extends Page
         $this->package = null;
     }
 
-    public function updatedName(): void
+    public function randomName(): void
     {
-        if (Addresses::enabled() && !$this->ownAddress) {
-            $this->address = trim($this->name) === '' ? '' : Addresses::suggest($this->name);
-        }
-    }
-
-    public function updatedAddress(): void
-    {
-        $this->ownAddress = trim($this->address) !== '';
+        $this->name = (new RandomWordService())->word();
     }
 
     public function updatedCurseforge(): void
@@ -106,7 +95,7 @@ final class CreateServer extends Page
         $this->resetValidation();
         try {
             // Without a choice the user gets what the page shows.
-            $server = Creator::create(user(), (int) $this->game, (int) ($this->package ?? $this->getViewData()['chosen']), $this->name, $this->answers, $this->version, $this->pack, $this->address);
+            $server = Creator::create(user(), (int) $this->game, (int) ($this->package ?? $this->getViewData()['chosen']), $this->name, $this->answers, $this->version, $this->pack);
         } catch (Refusal $e) {
             Notification::make()->danger()->title(trans('server-creator::strings.create.failed'))->body($e->getMessage())->send();
 
@@ -144,7 +133,8 @@ final class CreateServer extends Page
             'plans' => $plans,
             'chosen' => $chosen,
             'recommended' => $plans->firstWhere('recommended', true)['package'] ?? null,
-            'domain' => Addresses::enabled() ? config('server-creator.dns.domain') : null,
+            'domain' => $domain = Addresses::enabled() ? config('server-creator.dns.domain') : null,
+            'address' => $domain && trim($this->name) !== '' ? Addresses::suggest($this->name) : null,
             'limit' => Limit::for(user()),
             'used' => Limit::used(user()),
             'ready' => $chosen !== null && $game && (!$kind || $this->version) && (!$modpacks || isset($details['kind'])),

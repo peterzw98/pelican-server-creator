@@ -402,7 +402,7 @@ try {
     $made = function () use ($dns, &$own) {
         return collect($dns->records)->diffKeys($own)->map(fn ($record) => "{$record['name']} {$record['type']} {$record['content']}")->sort()->values()->all();
     };
-    $named = fn (string $label, string $name = 'Welt') => tap(Creator::create($owner, $game->id, $small->id, $name, ['WORLD'=>'w'], address: $label), fn (Server $server) => $server->update(['status'=>null]));
+    $named = fn (string $name) => tap(Creator::create($owner, $game->id, $small->id, $name, ['WORLD'=>'w']), fn (Server $server) => $server->update(['status'=>null]));
     $sync = function () {
         Addresses::sweep();
         Address::pluck('id')->each(fn ($id) => Addresses::sync($id));
@@ -424,7 +424,7 @@ try {
     refuses(fn () => $named('welt'), 'node', 'node that does not answer');
     $wings->refuse = false;
     check(Address::count() === 0, 'the name is free again');
-    $world = $named('');
+    $world = $named('Welt');
     $address = Address::first();
     check($address->host === 'welt.example.com' && $jobs() === 1 && $world->allocation->refresh()->ip_alias === 'by-hand.test' && $made() === [], 'name from the server, the alias waits for the records');
     Addresses::sync($address->id);
@@ -485,8 +485,9 @@ try {
     check($address->refresh()->host === 'neu.example.com' && count($made()) === 2 && str_contains(Livewire::test(PackagePage::class)->html(), 'neu.example.com'), 'changed on the page');
     Filament::setCurrentPanel(Filament::getPanel('app'));
     $page = Livewire::test(CreateServer::class)->set('name', 'Größe Neu');
-    check($page->get('address') === 'groesse-neu', 'address follows the name');
-    check($page->set('address', 'eigen')->set('name', 'Anders')->get('address') === 'eigen', 'until the user types one');
+    check(preg_match('/<input[^>]*value="groesse-neu\.example\.com"[^>]*readonly/', $page->html()) === 1, 'address follows the name and cannot be edited');
+    $name = $page->call('randomName')->get('name');
+    check($name !== '' && $name !== 'Größe Neu' && str_contains($page->html(), 'value="'.Addresses::suggest($name).'.example.com"'), 'random name with its address');
 
     // Putting away keeps the name
     Archiver::store($world, $owner);
@@ -511,7 +512,7 @@ try {
 
     // Deleting, also past this plugin and during an outage
     $dns->mode = 'down';
-    $late = $named('');
+    $late = $named('Welt');
     check(Address::where('server_id', $late->id)->value('host') === 'welt.example.com', 'servers are created without the provider');
     app(ServerDeletionService::class)->handle($world);
     $sync();

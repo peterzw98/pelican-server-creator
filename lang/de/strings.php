@@ -37,7 +37,8 @@ return [
         'name' => 'Name des Servers',
         'address' => 'Adresse',
         'address_example' => 'name',
-        'address_help' => 'Spieler verbinden sich mit :address',
+        'address_help' => 'Damit verbinden sich deine Mitspieler. Sie ergibt sich aus dem Namen.',
+        'random' => 'Zufälliger Name',
         'quota' => 'Dein Limit: :used von :limit RAM',
         'count' => ':used von :limit Servern erstellt',
         'count_full' => 'Lösche einen Server oder lege ihn still, um Platz zu schaffen.',
@@ -130,7 +131,7 @@ return [
     ],
     'refusal' => [
         'address' => 'Diese Adresse geht nicht. Erlaubt sind Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche.',
-        'address_taken' => 'Diese Adresse ist schon vergeben. Wähle eine andere.',
+        'address_taken' => 'Diese Adresse ist schon vergeben. Nimm einen anderen Namen.',
         'address_often' => 'Du hast die Adresse in der letzten Stunde sehr oft geändert. Versuche es später noch einmal.',
         'busy' => 'Gerade wird noch etwas anderes bearbeitet. Versuche es in einer Minute noch einmal.',
         'game' => 'Dieses Spiel gibt es nicht mehr zur Auswahl.',

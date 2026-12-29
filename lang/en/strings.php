@@ -37,7 +37,8 @@ return [
         'name' => 'Name of the server',
         'address' => 'Address',
         'address_example' => 'name',
-        'address_help' => 'Players connect to :address',
+        'address_help' => 'Your friends connect to this. It follows from the name.',
+        'random' => 'Random name',
         'quota' => 'Your limit: :used of :limit memory',
         'count' => ':used of :limit servers created',
         'count_full' => 'Delete or archive a server to make room.',
@@ -130,7 +131,7 @@ return [
     ],
     'refusal' => [
         'address' => 'This address does not work. Use lowercase letters from a to z, digits and hyphens.',
-        'address_taken' => 'This address is already in use. Choose another one.',
+        'address_taken' => 'This address is already in use. Choose another name.',
         'address_often' => 'You changed the address very often in the last hour. Try again later.',
         'busy' => 'Something else is still being processed. Try again in a minute.',
         'game' => 'This game is no longer available.',

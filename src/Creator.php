@@ -32,7 +32,7 @@ final class Creator
     }
 
     /** @param  array<string, mixed>  $answers  Values for the variables the game asks for */
-    public static function create(User $user, int $game, int $package, string $name, array $answers = [], ?string $version = null, ?string $pack = null, string $address = ''): Server
+    public static function create(User $user, int $game, int $package, string $name, array $answers = [], ?string $version = null, ?string $pack = null): Server
     {
         $game = Game::offered()->get($game) ?? throw new Refusal('game');
         $package = Package::offered()->get($package) ?? throw new Refusal('package');
@@ -41,7 +41,7 @@ final class Creator
             throw new Refusal('name');
         }
         self::checkLimit($user, $package->memory);
-        $host = Addresses::enabled() ? Addresses::host(trim($address) ?: Addresses::suggest($name)) : null;
+        $host = Addresses::enabled() ? Addresses::host(Addresses::suggest($name)) : null;
         self::throttle($user);
         // Both ask others, so they must not hold up other orders.
         if ($host) {
